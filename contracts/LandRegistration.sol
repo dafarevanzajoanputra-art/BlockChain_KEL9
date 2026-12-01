@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
+pragma experimental SMTChecker;
+
 import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 
 contract LandRegistration is ERC721 {
@@ -159,6 +161,12 @@ contract LandRegistration is ERC721 {
         // Hubungkan NFT dengan data tanah
         dataTanah[_idTanah].tokenId = tokenId;
         dataTanah[_idTanah].status = "BERSERTIFIKAT";
+
+        // tokenid selanjutnya harus lebih besar dari tokenid yang dipakai
+        assert(nextTokenId > tokenId);
+
+        //tokenid pada tanah harus sama dengan token yang diterbitkan
+        assert(dataTanah[_idTanah].tokenId == tokenId);
 
         emit SertifikatDicatat(_idTanah, _nomorSertifikat, msg.sender, tokenId);
 

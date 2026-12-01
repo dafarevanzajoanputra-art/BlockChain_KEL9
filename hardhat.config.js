@@ -1,21 +1,38 @@
+const { subtask } = require("hardhat/config");
+const { TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD } = require("hardhat/builtin-tasks/task-names");
+
+subtask(TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD, async ({ solcVersion }, hre) => {
+    if (solcVersion === "0.8.26") {
+        return {
+            compilerPath: require.resolve("solc/soljson.js"),
+            isSolcJs: true,
+            version: solcVersion,
+            longVersion: solcVersion,
+        };
+    }
+
+    return hre.run(TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD, { solcVersion });
+});
+
 require("@nomicfoundation/hardhat-toolbox");
 
-/** @type import('hardhat/config').HardhatUserConfig */
 module.exports = {
   solidity: {
-    version: "0.8.28",
+    version: "0.8.26",
     settings: {
       evmVersion: "cancun",
-      optimizer: {
-        enabled: true,
-        runs: 200
-      },
-    },
-  },
-  networks: {
-    localhost: {
-      url: "http://127.0.0.1:8545",
-      chainId: 31337,
-    },
-  },
+
+      modelChecker: {
+        engine: "chc",
+        targets: [
+          "assert",
+          "underflow",
+          "overflow",
+          "divByZero",
+          "outOfBounds"
+        ],
+        timeout: 20000
+      }
+    }
+  }
 };
