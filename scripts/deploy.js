@@ -75,12 +75,12 @@ async function main() {
 
     // Simpan data deployment
     const deploymentData = {
-        contractName: "LandRegistration",
-        address: contractAddress,
-        network: "localhost",
-        chainId: Number(network.chainId),
-        ppat: ppatAddress,
-        bpn: bpnAddress
+    contractName: "LandRegistration",
+    address: contractAddress,
+    network: network.name,
+    chainId: Number(network.chainId),
+    ppat: ppatAddress,
+    bpn: bpnAddress
     };
 
     const deploymentPath = path.join(
