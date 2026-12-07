@@ -254,6 +254,7 @@ code { overflow-wrap: anywhere; }
     <button class="tab" data-tab="certificate">Sertifikat BPN</button>
     <button class="tab" data-tab="sale">Jual Beli</button>
     <button class="tab" data-tab="lookup">Data Tanah</button>
+    <button class="tab" data-tab="history">History Kepemilikan</button>
     <button class="tab" data-tab="portfolio">Wallet NFT Portfolio</button>
 </nav>
 
@@ -432,6 +433,49 @@ code { overflow-wrap: anywhere; }
 
         <div id="landData"></div>
     </div>
+</section>
+
+<!-- =========================
+     OWNERSHIP HISTORY
+========================= -->
+
+<section id="history" class="panel">
+
+    <div class="card">
+
+        <h3>📜 History Kepemilikan Tanah</h3>
+
+        <p class="muted">
+            Telusuri riwayat pendaftaran dan perpindahan
+            kepemilikan tanah berdasarkan catatan transaksi
+            pada blockchain Ethereum Sepolia.
+        </p>
+
+        <label>ID Tanah</label>
+
+        <input
+            id="historyId"
+            placeholder="Contoh: TNH001"
+        >
+
+        <div class="row">
+
+            <button id="historySearch">
+                Cari Riwayat
+            </button>
+
+        </div>
+
+        <div id="historyMsg" class="status">
+            Masukkan ID tanah untuk melihat riwayat kepemilikan.
+        </div>
+
+        <div id="historySummary"></div>
+
+        <div id="historyList"></div>
+
+    </div>
+
 </section>
 
 <section id="portfolio" class="panel">
@@ -1201,6 +1245,304 @@ async function loadPortfolio() {
         searchButton.textContent = "Lihat Portfolio";
     }
 }
+
+
+/* =========================
+   HISTORY KEPEMILIKAN TANAH
+========================= */
+
+async function loadOwnershipHistory() {
+    const searchButton = $("historySearch");
+
+    try {
+        searchButton.disabled = true;
+        searchButton.textContent = "Memuat...";
+
+        await ensureReady();
+
+        const landId = $("historyId").value.trim();
+
+        if (!landId) {
+            throw new Error("Masukkan ID tanah terlebih dahulu.");
+        }
+
+        $("historySummary").innerHTML = "";
+        $("historyList").innerHTML = "";
+
+        message(
+            "historyMsg",
+            "Menghubungkan ke blockchain Sepolia..."
+        );
+
+        const deploymentTx =
+            "0x537be1525f6ca4d96453fa3df251c1a1ef5b867a4c3a52909238894506030602";
+
+        const deploymentReceipt =
+            await provider.getTransactionReceipt(deploymentTx);
+
+        if (!deploymentReceipt) {
+            throw new Error("Transaksi deployment tidak ditemukan.");
+        }
+
+        const startBlock = deploymentReceipt.blockNumber;
+        const latestBlock = await provider.getBlockNumber();
+
+        const registrationFilter =
+            contract.filters.TanahDidaftarkan();
+
+        const saleFilter =
+            contract.filters.TanahDijual();
+
+        const registrations = [];
+        const sales = [];
+
+        let fromBlock = startBlock;
+        let chunkSize = 2000;
+
+        // Membaca event secara bertahap.
+        while (fromBlock <= latestBlock) {
+            const toBlock = Math.min(
+                fromBlock + chunkSize - 1,
+                latestBlock
+            );
+
+            message(
+                "historyMsg",
+                `Membaca blok ${fromBlock} - ${toBlock}...`
+            );
+
+            try {
+                const [registrationLogs, saleLogs] =
+                    await Promise.all([
+                        contract.queryFilter(
+                            registrationFilter,
+                            fromBlock,
+                            toBlock
+                        ),
+                        contract.queryFilter(
+                            saleFilter,
+                            fromBlock,
+                            toBlock
+                        )
+                    ]);
+
+                registrations.push(...registrationLogs);
+                sales.push(...saleLogs);
+
+                fromBlock = toBlock + 1;
+
+            } catch (rpcError) {
+                if (chunkSize <= 100) {
+                    throw new Error(
+                        "Gagal membaca event blockchain. Coba lagi beberapa saat."
+                    );
+                }
+
+                chunkSize = Math.max(
+                    100,
+                    Math.floor(chunkSize / 2)
+                );
+            }
+        }
+
+        // Mengambil event yang sesuai dengan ID tanah.
+        const registrationEvents = registrations.filter(
+            event =>
+                event.args.idTanah.toLowerCase() ===
+                landId.toLowerCase()
+        );
+
+        const saleEvents = sales.filter(
+            event =>
+                event.args.idTanah.toLowerCase() ===
+                landId.toLowerCase()
+        );
+
+        if (registrationEvents.length === 0) {
+            throw new Error(
+                "Riwayat pendaftaran tanah tidak ditemukan."
+            );
+        }
+
+        // Menggabungkan dan mengurutkan riwayat.
+        const historyEvents = [
+            ...registrationEvents.map(event => ({
+                type: "registration",
+                blockNumber: event.blockNumber,
+                transactionHash: event.transactionHash,
+                index: event.index ?? event.logIndex ?? 0,
+                oldOwner: "-",
+                newOwner: event.args.pemilik
+            })),
+
+            ...saleEvents.map(event => ({
+                type: "sale",
+                blockNumber: event.blockNumber,
+                transactionHash: event.transactionHash,
+                index: event.index ?? event.logIndex ?? 0,
+                oldOwner: event.args.pemilikLama,
+                newOwner: event.args.pembeliBaru
+            }))
+        ];
+
+        historyEvents.sort((a, b) =>
+            a.blockNumber - b.blockNumber ||
+            a.index - b.index
+        );
+
+        // Mengambil data tanah terbaru.
+        const land = await contract.dataTanah(landId);
+
+        const currentOwner = land.pemilik;
+
+        // Menampilkan ringkasan tanah.
+        $("historySummary").innerHTML =
+            '<div class="card">' +
+                '<h3>Informasi Tanah</h3>' +
+
+                '<div class="kv"><b>ID Tanah</b><span>' +
+                    escapeHtml(land.idTanah) +
+                '</span></div>' +
+
+                '<div class="kv"><b>Lokasi</b><span>' +
+                    escapeHtml(land.lokasi) +
+                '</span></div>' +
+
+                '<div class="kv"><b>Luas</b><span>' +
+                    escapeHtml(land.luas.toString()) + ' m²' +
+                '</span></div>' +
+
+                '<div class="kv"><b>Status</b><span>' +
+                    escapeHtml(land.status) +
+                '</span></div>' +
+
+                '<div class="kv"><b>Pemilik Saat Ini</b><span>' +
+                    escapeHtml(currentOwner) +
+                '</span></div>' +
+            '</div>';
+
+        // Cache timestamp agar blok yang sama tidak dibaca berulang.
+        const blockCache = new Map();
+
+        async function getBlockDate(blockNumber) {
+            if (!blockCache.has(blockNumber)) {
+                const block = await provider.getBlock(blockNumber);
+
+                if (!block) {
+                    throw new Error(
+                        "Gagal membaca waktu blok " + blockNumber
+                    );
+                }
+
+                blockCache.set(
+                    blockNumber,
+                    new Date(
+                        Number(block.timestamp) * 1000
+                    ).toLocaleString("id-ID")
+                );
+            }
+
+            return blockCache.get(blockNumber);
+        }
+
+        // Menyusun tampilan riwayat.
+        const historyCards = [];
+
+        for (let i = 0; i < historyEvents.length; i++) {
+            const event = historyEvents[i];
+
+            const date = await getBlockDate(
+                event.blockNumber
+            );
+
+            const isRegistration =
+                event.type === "registration";
+
+            const title = isRegistration
+                ? "Pendaftaran Tanah"
+                : "Perpindahan Kepemilikan";
+
+            const oldOwner = event.oldOwner;
+            const newOwner = event.newOwner;
+
+            const txUrl =
+                "https://sepolia.etherscan.io/tx/" +
+                event.transactionHash;
+
+            historyCards.push(
+                '<div class="card">' +
+
+                    '<h3>' +
+                        (isRegistration ? "📝 " : "🤝 ") +
+                        escapeHtml(title) +
+                    '</h3>' +
+
+                    '<div class="kv"><b>Waktu</b><span>' +
+                        escapeHtml(date) +
+                    '</span></div>' +
+
+                    '<div class="kv"><b>Blok</b><span>' +
+                        event.blockNumber +
+                    '</span></div>' +
+
+                    (isRegistration ? "" :
+                    '<div class="kv"><b>Pemilik Lama</b><span>' +
+                        escapeHtml(oldOwner) +
+                    '</span></div>'
+                    ) +
+
+                    '<div class="kv"><b>Pemilik Baru</b><span>' +
+                        escapeHtml(newOwner) +
+                    '</span></div>' +
+
+                    '<div class="kv"><b>Transaksi</b><span>' +
+                        '<a href="' + txUrl +
+                        '" target="_blank" rel="noopener noreferrer">' +
+                        'Lihat di Etherscan ↗' +
+                        '</a>' +
+                    '</span></div>' +
+
+                '</div>'
+            );
+        }
+
+        $("historyList").innerHTML =
+            historyCards.join("");
+
+        message(
+            "historyMsg",
+            "Riwayat kepemilikan berhasil ditemukan: " +
+            historyEvents.length + " catatan.",
+            "ok"
+        );
+
+    } catch (error) {
+        console.error("Ownership History Error:", error);
+
+        $("historySummary").innerHTML = "";
+        $("historyList").innerHTML = "";
+
+        message(
+            "historyMsg",
+            error.shortMessage ||
+            error.reason ||
+            error.message ||
+            String(error),
+            "err"
+        );
+
+    } finally {
+        searchButton.disabled = false;
+        searchButton.textContent = "Cari Riwayat";
+    }
+}
+
+// Menghubungkan tombol pencarian dengan fungsi History.
+$("historySearch").addEventListener(
+    "click",
+    loadOwnershipHistory
+);
+
 
 /* =========================
    TOMBOL PORTFOLIO
