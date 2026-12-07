@@ -1,0 +1,1275 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Land Registration DApp</title>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+
+<style>
+:root {
+    font-family: Inter, Segoe UI, Arial, sans-serif;
+    color: #17231c;
+    background: #f5f8f6;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+.wrap {
+    max-width: 1120px;
+    margin: auto;
+    padding: 28px 20px 50px;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.brand {
+    font-size: 24px;
+    font-weight: 800;
+}
+
+.sub {
+    color: #68766e;
+    font-size: 13px;
+    margin-top: 5px;
+}
+
+button {
+    border: 0;
+    border-radius: 9px;
+    padding: 11px 15px;
+    background: #168653;
+    color: white;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+button:hover { filter: brightness(.96); }
+button:disabled { opacity: .55; cursor: not-allowed; }
+
+.secondary { background: #e6f1eb; color: #17633f; }
+.danger { background: #fff0ee; color: #a52d25; }
+
+.tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 20px 0;
+    border-bottom: 1px solid #dce6df;
+    padding-bottom: 12px;
+}
+
+.tab { background: #e9efeb; color: #34483b; }
+.tab.active { background: #168653; color: white; }
+
+.panel { display: none; }
+.panel.active { display: block; }
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+}
+
+.card {
+    background: white;
+    border: 1px solid #e0e9e3;
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 8px #17231c08;
+}
+
+.card h3 { font-size: 16px; margin: 0 0 12px; }
+
+.metric {
+    font-size: 20px;
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}
+
+label {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    margin: 12px 0 6px;
+}
+
+input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #cbd8cf;
+    border-radius: 8px;
+    font-size: 14px;
+    background: white;
+}
+
+input:focus {
+    outline: 2px solid #b9e2ca;
+    border-color: #168653;
+}
+
+.document-section {
+    margin-top: 20px;
+    padding: 16px;
+    border: 1px solid #e0e9e3;
+    border-radius: 12px;
+    background: #f9fbf9;
+}
+
+.document-section h3 { margin: 0 0 12px; font-size: 16px; }
+
+.document-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    margin: 9px 0;
+    border: 1px solid #dce6df;
+    border-radius: 9px;
+    background: white;
+    cursor: pointer;
+}
+
+.document-option input[type=checkbox] {
+    width: 17px;
+    height: 17px;
+    margin: 2px 0 0;
+    flex: 0 0 auto;
+    accent-color: #168653;
+}
+
+.document-option span { display: block; }
+
+.document-option small {
+    display: block;
+    margin-top: 5px;
+    color: #68766e;
+    font-weight: 400;
+    line-height: 1.45;
+}
+
+.required-tag, .optional-tag {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 3px 7px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+.required-tag { background: #fff0ee; color: #a52d25; }
+.optional-tag { background: #e6f6ec; color: #17633f; }
+
+.status {
+    padding: 12px 14px;
+    border-radius: 9px;
+    background: #eef3ef;
+    color: #45554a;
+    margin: 12px 0;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.ok { background: #e6f6ec; color: #17633f; }
+.err { background: #fff0ee; color: #a52d25; }
+.warn { background: #fff6e5; color: #80550d; }
+
+.muted {
+    color: #68766e;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.small {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+    color: #68766e;
+}
+
+.row {
+    display: flex;
+    gap: 9px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+}
+
+.kv {
+    display: grid;
+    grid-template-columns: 145px 1fr;
+    gap: 9px;
+    margin: 9px 0;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.kv b { color: #68766e; }
+
+code { overflow-wrap: anywhere; }
+.hide { display: none; }
+
+@media(max-width:600px) {
+    .wrap { padding: 18px 12px; }
+    .brand { font-size: 20px; }
+    .kv { grid-template-columns: 1fr; gap: 3px; }
+}
+</style>
+</head>
+
+<body>
+<div class="wrap">
+
+<header>
+    <div>
+        <div class="brand">🏡 Land Registration</div>
+        <div class="sub">Sistem registrasi dan perpindahan kepemilikan tanah berbasis blockchain</div>
+    </div>
+    <button id="connect">Hubungkan MetaMask</button>
+</header>
+
+<div id="walletStatus" class="status">
+    Wallet belum terhubung. Pastikan MetaMask aktif.
+</div>
+
+<div id="roleInfo" class="muted">
+    Hubungkan wallet untuk memeriksa hak akses.
+</div>
+
+<nav class="tabs">
+    <button class="tab active" data-tab="dashboard">Dashboard</button>
+    <button class="tab" data-tab="register">Pendaftaran</button>
+    <button class="tab" data-tab="verify">Verifikasi PPAT</button>
+    <button class="tab" data-tab="certificate">Sertifikat BPN</button>
+    <button class="tab" data-tab="sale">Jual Beli</button>
+    <button class="tab" data-tab="lookup">Data Tanah</button>
+    <button class="tab" data-tab="portfolio">Wallet NFT Portfolio</button>
+</nav>
+
+<section id="dashboard" class="panel active">
+    <div class="grid">
+        <div class="card">
+            <h3>Jaringan</h3>
+            <div id="network" class="metric">Belum terhubung</div>
+        </div>
+
+        <div class="card">
+            <h3>Wallet Aktif</h3>
+            <div id="account" class="small">-</div>
+        </div>
+
+        <div class="card">
+            <h3>Peran Wallet</h3>
+            <div id="roles" class="metric">-</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Alur Sistem</h3>
+        <p class="muted">
+            Pemilik mendaftarkan tanah → PPAT memverifikasi →
+            BPN mencatat sertifikat dan mencetak NFT →
+            pemilik dapat melakukan jual beli kepada pembeli baru.
+        </p>
+        <p class="muted">
+            Setiap transaksi meminta persetujuan melalui MetaMask.
+            Gunakan jaringan Sepolia dengan Chain ID 11155111.
+        </p>
+    </div>
+</section>
+
+<section id="register" class="panel">
+    <div class="card">
+        <h3>📝 Pendaftaran Tanah</h3>
+        <p class="muted">
+            Fungsi kontrak: AdaftarTanah(). Pendaftaran dapat dikirim
+            oleh wallet mana pun sesuai aturan kontrak saat ini.
+        </p>
+
+        <label>ID Tanah</label>
+        <input id="regId" placeholder="Contoh: TNH001">
+
+        <label>Alamat Wallet Pemilik</label>
+        <input id="regOwner" placeholder="0x...">
+
+        <label>Luas Tanah (m²)</label>
+        <input id="regArea" type="number" min="1" placeholder="Contoh: 250">
+
+        <label>Lokasi Tanah</label>
+        <input id="regLocation" placeholder="Desa, kecamatan, kabupaten">
+
+        <div class="document-section">
+            <h3>Dokumen Pendukung</h3>
+
+            <label class="document-option">
+                <input type="checkbox" id="ownershipProof">
+                <span>
+                    <strong>Bukti Kepemilikan Tanah</strong>
+                    <span class="required-tag">Wajib</span>
+                    <small>Centang jika bukti kepemilikan tanah tersedia.</small>
+                </span>
+            </label>
+
+            <label class="document-option">
+                <input type="checkbox" id="landMeasurement">
+                <span>
+                    <strong>Surat Ukur / Gambar Bidang Tanah</strong>
+                    <span class="optional-tag">Opsional</span>
+                    <small>Centang jika dokumen pengukuran atau gambar bidang tanah tersedia.</small>
+                </span>
+            </label>
+
+            <p class="muted">
+                Pernyataan ini digunakan sebagai kelengkapan administrasi simulasi.
+                Dokumen tidak diunggah atau disimpan oleh aplikasi.
+            </p>
+        </div>
+
+        <div class="row">
+            <button id="registerBtn">Daftarkan Tanah</button>
+        </div>
+
+        <div id="registerMsg" class="status">
+            Lengkapi data dan centang bukti kepemilikan tanah sebelum mendaftar.
+        </div>
+    </div>
+</section>
+
+<section id="verify" class="panel">
+    <div class="card">
+        <h3>🔎 Verifikasi PPAT</h3>
+        <p class="muted">
+            Fungsi BverifikasiTanah(). Hanya wallet yang sudah diberi
+            peran PPAT yang dapat menjalankan proses ini.
+        </p>
+
+        <label>ID Tanah</label>
+        <input id="verifyId" placeholder="Contoh: TNH001">
+
+        <div class="row">
+            <button id="verifyBtn">Verifikasi Tanah</button>
+        </div>
+
+        <div id="verifyMsg" class="status">
+            Status tanah harus TERDAFTAR.
+        </div>
+    </div>
+</section>
+
+<section id="certificate" class="panel">
+    <div class="card">
+        <h3>📜 Pencatatan Sertifikat BPN</h3>
+        <p class="muted">
+            Fungsi CcatatSertifikat(). Hanya wallet BPN yang berwenang.
+            Proses ini mencetak NFT sertifikat untuk pemilik.
+        </p>
+
+        <label>ID Tanah</label>
+        <input id="certId" placeholder="Contoh: TNH001">
+
+        <label>Nomor Sertifikat</label>
+        <input id="certNumber" placeholder="Contoh: SHM-001">
+
+        <div class="row">
+            <button id="certificateBtn">Catat Sertifikat</button>
+        </div>
+
+        <div id="certificateMsg" class="status">
+            Status tanah harus TERVERIFIKASI.
+        </div>
+    </div>
+</section>
+
+<section id="sale" class="panel">
+    <div class="card">
+        <h3>🤝 Jual Beli Tanah</h3>
+        <p class="muted">
+            Fungsi DjualBeliTanah(). Hanya wallet pemilik saat ini
+            yang dapat melakukan jual beli.
+        </p>
+
+        <label>ID Tanah</label>
+        <input id="saleId" placeholder="Contoh: TNH001">
+
+        <label>Alamat Wallet Pembeli Baru</label>
+        <input id="buyer" placeholder="0x...">
+
+        <div class="row">
+            <button id="saleBtn">Proses Jual Beli</button>
+        </div>
+
+        <div id="saleMsg" class="status">
+            Tanah harus berstatus BERSERTIFIKAT.
+        </div>
+    </div>
+</section>
+
+<section id="lookup" class="panel">
+    <div class="card">
+        <h3>📂 Data Tanah</h3>
+
+        <label>ID Tanah</label>
+        <input id="lookupId" placeholder="Contoh: TNH001">
+
+        <div class="row">
+            <button id="lookupBtn" class="secondary">Cari Data Tanah</button>
+        </div>
+
+        <div id="lookupMsg" class="status">
+            Masukkan ID tanah untuk membaca data dari blockchain.
+        </div>
+
+        <div id="landData"></div>
+    </div>
+</section>
+
+<section id="portfolio" class="panel">
+    <div class="card">
+        <h3>👛 Wallet NFT Portfolio</h3>
+
+        <p class="muted">
+            Lihat jumlah dan daftar NFT sertifikat tanah yang saat ini
+            dimiliki suatu wallet. Data dibaca langsung dari blockchain.
+        </p>
+
+        <label>Alamat Wallet</label>
+        <input id="portfolioAddress" placeholder="Kosongkan untuk menggunakan wallet aktif">
+
+        <div class="row">
+            <button id="portfolioCurrent" class="secondary">
+                Gunakan Wallet Aktif
+            </button>
+
+            <button id="portfolioSearch">
+                Lihat Portfolio
+            </button>
+        </div>
+
+        <div id="portfolioMsg" class="status">
+            Hubungkan MetaMask atau masukkan alamat wallet yang ingin diperiksa.
+        </div>
+
+        <div id="portfolioSummary"></div>
+        <div id="portfolioList"></div>
+    </div>
+</section>
+
+</div>
+
+<script>
+const ABI = [
+    {"inputs":[],"stateMutability":"nonpayable","type":"constructor"},
+    {"inputs":[{"internalType":"address","name":"sender","type":"address"},{"internalType":"uint256","name":"tokenId","type":"uint256"},{"internalType":"address","name":"owner","type":"address"}],"name":"ERC721IncorrectOwner","type":"error"},
+    {"inputs":[{"internalType":"address","name":"operator","type":"address"},{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"ERC721InsufficientApproval","type":"error"},
+    {"inputs":[{"internalType":"address","name":"approver","type":"address"}],"name":"ERC721InvalidApprover","type":"error"},
+    {"inputs":[{"internalType":"address","name":"operator","type":"address"}],"name":"ERC721InvalidOperator","type":"error"},
+    {"inputs":[{"internalType":"address","name":"owner","type":"address"}],"name":"ERC721InvalidOwner","type":"error"},
+    {"inputs":[{"internalType":"address","name":"receiver","type":"address"}],"name":"ERC721InvalidReceiver","type":"error"},
+    {"inputs":[{"internalType":"address","name":"sender","type":"address"}],"name":"ERC721InvalidSender","type":"error"},
+    {"inputs":[{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"ERC721NonexistentToken","type":"error"},
+
+    {"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"owner","type":"address"},{"indexed":true,"internalType":"address","name":"approved","type":"address"},{"indexed":true,"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"Approval","type":"event"},
+    {"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"owner","type":"address"},{"indexed":true,"internalType":"address","name":"operator","type":"address"},{"indexed":false,"internalType":"bool","name":"approved","type":"bool"}],"name":"ApprovalForAll","type":"event"},
+    {"anonymous":false,"inputs":[{"indexed":false,"internalType":"string","name":"idTanah","type":"string"},{"indexed":false,"internalType":"string","name":"nomorSertifikat","type":"string"},{"indexed":false,"internalType":"address","name":"aktor","type":"address"},{"indexed":false,"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"SertifikatDicatat","type":"event"},
+    {"anonymous":false,"inputs":[{"indexed":false,"internalType":"string","name":"idTanah","type":"string"},{"indexed":false,"internalType":"address","name":"pemilik","type":"address"},{"indexed":false,"internalType":"uint256","name":"luas","type":"uint256"},{"indexed":false,"internalType":"string","name":"lokasi","type":"string"}],"name":"TanahDidaftarkan","type":"event"},
+    {"anonymous":false,"inputs":[{"indexed":false,"internalType":"string","name":"idTanah","type":"string"},{"indexed":false,"internalType":"address","name":"pemilikLama","type":"address"},{"indexed":false,"internalType":"address","name":"pembeliBaru","type":"address"}],"name":"TanahDijual","type":"event"},
+    {"anonymous":false,"inputs":[{"indexed":false,"internalType":"string","name":"idTanah","type":"string"},{"indexed":false,"internalType":"address","name":"aktor","type":"address"}],"name":"TanahDiverifikasi","type":"event"},
+    {"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"from","type":"address"},{"indexed":true,"internalType":"address","name":"to","type":"address"},{"indexed":true,"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"Transfer","type":"event"},
+
+    {"inputs":[{"internalType":"string","name":"_idTanah","type":"string"},{"internalType":"address","name":"_pemilik","type":"address"},{"internalType":"uint256","name":"_luas","type":"uint256"},{"internalType":"string","name":"_lokasi","type":"string"}],"name":"AdaftarTanah","outputs":[],"stateMutability":"nonpayable","type":"function"},
+    {"inputs":[{"internalType":"string","name":"_idTanah","type":"string"}],"name":"BverifikasiTanah","outputs":[],"stateMutability":"nonpayable","type":"function"},
+    {"inputs":[{"internalType":"string","name":"_idTanah","type":"string"},{"internalType":"string","name":"_nomorSertifikat","type":"string"}],"name":"CcatatSertifikat","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"nonpayable","type":"function"},
+    {"inputs":[{"internalType":"string","name":"_idTanah","type":"string"},{"internalType":"address","name":"_pembeliBaru","type":"address"}],"name":"DjualBeliTanah","outputs":[],"stateMutability":"nonpayable","type":"function"},
+
+    {"inputs":[],"name":"admin","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"},
+    {"inputs":[{"internalType":"address","name":"to","type":"address"},{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"approve","outputs":[],"stateMutability":"nonpayable","type":"function"},
+    {"inputs":[{"internalType":"address","name":"owner","type":"address"}],"name":"balanceOf","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[{"internalType":"string","name":"","type":"string"}],"name":"dataTanah","outputs":[{"internalType":"string","name":"idTanah","type":"string"},{"internalType":"address","name":"pemilik","type":"address"},{"internalType":"uint256","name":"luas","type":"uint256"},{"internalType":"string","name":"lokasi","type":"string"},{"internalType":"string","name":"status","type":"string"},{"internalType":"string","name":"nomorSertifikat","type":"string"},{"internalType":"uint256","name":"tokenId","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"getApproved","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"},
+    {"inputs":[{"internalType":"address","name":"owner","type":"address"},{"internalType":"address","name":"operator","type":"address"}],"name":"isApprovedForAll","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"view","type":"function"},
+    {"inputs":[{"internalType":"address","name":"","type":"address"}],"name":"isBPN","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"view","type":"function"},
+    {"inputs":[{"internalType":"address","name":"","type":"address"}],"name":"isPPAT","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"name","outputs":[{"internalType":"string","name":"","type":"string"}],"stateMutability":"view","type":"function"},
+    {"inputs":[{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"ownerOf","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"},
+    {"inputs":[{"internalType":"address","name":"from","type":"address"},{"internalType":"address","name":"to","type":"address"},{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"safeTransferFrom","outputs":[],"stateMutability":"nonpayable","type":"function"},
+    {"inputs":[{"internalType":"address","name":"from","type":"address"},{"internalType":"address","name":"to","type":"address"},{"internalType":"uint256","name":"tokenId","type":"uint256"},{"internalType":"bytes","name":"data","type":"bytes"}],"name":"safeTransferFrom","outputs":[],"stateMutability":"nonpayable","type":"function"},
+    {"inputs":[{"internalType":"address","name":"operator","type":"address"},{"internalType":"bool","name":"approved","type":"bool"}],"name":"setApprovalForAll","outputs":[],"stateMutability":"nonpayable","type":"function"},
+    {"inputs":[{"internalType":"address","name":"_akun","type":"address"},{"internalType":"bool","name":"_nilai","type":"bool"}],"name":"setBPN","outputs":[],"stateMutability":"nonpayable","type":"function"},
+    {"inputs":[{"internalType":"address","name":"_akun","type":"address"},{"internalType":"bool","name":"_nilai","type":"bool"}],"name":"setPPAT","outputs":[],"stateMutability":"nonpayable","type":"function"},
+    {"inputs":[{"internalType":"bytes4","name":"interfaceId","type":"bytes4"}],"name":"supportsInterface","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"symbol","outputs":[{"internalType":"string","name":"","type":"string"}],"stateMutability":"view","type":"function"},
+    {"inputs":[{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"tokenURI","outputs":[{"internalType":"string","name":"","type":"string"}],"stateMutability":"view","type":"function"},
+    {"inputs":[{"internalType":"address","name":"from","type":"address"},{"internalType":"address","name":"to","type":"address"},{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"transferFrom","outputs":[],"stateMutability":"nonpayable","type":"function"}
+];
+
+const CONTRACT_ADDRESS = "0x87fB7838Cbcf8C02Db25f897849Ee8b9b260cfD0";
+
+let provider, signer, account, contract;
+
+const $ = id => document.getElementById(id);
+
+function message(id, text, type = "") {
+    const el = $(id);
+    el.className = "status " + type;
+    el.textContent = text;
+}
+
+function shortAddress(address) {
+    return address ? address.slice(0, 8) + "..." + address.slice(-6) : "-";
+}
+
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[char]);
+}
+
+function showTab(name) {
+    document.querySelectorAll(".panel").forEach(panel => {
+        panel.classList.toggle("active", panel.id === name);
+    });
+
+    document.querySelectorAll(".tab").forEach(button => {
+        button.classList.toggle("active", button.dataset.tab === name);
+    });
+}
+
+document.querySelectorAll(".tab").forEach(button => {
+    button.addEventListener("click", () => showTab(button.dataset.tab));
+});
+
+/* =========================
+   KONEKSI METAMASK
+========================= */
+
+async function connectWallet() {
+    try {
+        if (!window.ethereum) {
+            throw new Error("MetaMask tidak terdeteksi. Aktifkan ekstensi MetaMask.");
+        }
+
+        if (typeof ethers === "undefined") {
+            throw new Error("Library ethers.js gagal dimuat. Periksa koneksi internet.");
+        }
+
+        const accounts = await window.ethereum.request({
+            method: "eth_requestAccounts"
+        });
+
+        if (!accounts.length) {
+            throw new Error("Tidak ada akun MetaMask yang dipilih.");
+        }
+
+        provider = new ethers.BrowserProvider(window.ethereum);
+        signer = await provider.getSigner();
+        account = await signer.getAddress();
+
+        const network = await provider.getNetwork();
+
+        contract = new ethers.Contract(
+            CONTRACT_ADDRESS,
+            ABI,
+            signer
+        );
+
+        $("account").textContent = account;
+        $("network").textContent = "Chain ID " + network.chainId.toString();
+
+        if (network.chainId !== 11155111n) {
+            message(
+                "walletStatus",
+                "Wallet terdeteksi, tetapi jaringan salah. Pilih Sepolia (Chain ID 11155111).",
+                "warn"
+            );
+
+            $("roles").textContent = "-";
+            return;
+        }
+
+        const [admin, ppat, bpn] = await Promise.all([
+            contract.admin(),
+            contract.isPPAT(account),
+            contract.isBPN(account)
+        ]);
+
+        const roles = [];
+
+        if (account.toLowerCase() === admin.toLowerCase()) {
+            roles.push("Admin");
+        }
+
+        if (ppat) roles.push("PPAT");
+        if (bpn) roles.push("BPN");
+
+        if (!roles.length) roles.push("Pemilik/Pengguna");
+
+        $("roles").textContent = roles.join(", ");
+
+        $("roleInfo").textContent =
+            "Wallet aktif: " + shortAddress(account) +
+            " · " + roles.join(", ");
+
+        message(
+            "walletStatus",
+            "MetaMask berhasil terhubung dan jaringan sesuai.",
+            "ok"
+        );
+
+    } catch (error) {
+        message(
+            "walletStatus",
+            error.shortMessage || error.message || String(error),
+            "err"
+        );
+    }
+}
+
+$("connect").addEventListener("click", connectWallet);
+
+async function ensureReady() {
+    if (!window.ethereum) {
+        throw new Error("MetaMask tidak terdeteksi.");
+    }
+
+    if (!contract || !account) {
+        await connectWallet();
+    }
+
+    if (!contract || !account) {
+        throw new Error("Hubungkan MetaMask terlebih dahulu.");
+    }
+
+    const network = await provider.getNetwork();
+
+    if (network.chainId !== 11155111n) {
+        throw new Error("Pilih jaringan Sepolia (Chain ID 11155111) di MetaMask.");
+    }
+}
+
+/* =========================
+   TRANSAKSI BLOCKCHAIN
+========================= */
+
+async function sendTransaction(method, args, messageId) {
+    try {
+        await ensureReady();
+
+        message(messageId, "Menyiapkan transaksi...");
+
+        const tx = await contract[method](...args);
+
+        message(
+            messageId,
+            "Transaksi dikirim: " + tx.hash + ". Menunggu konfirmasi..."
+        );
+
+        const receipt = await tx.wait();
+
+        message(
+            messageId,
+            "Transaksi berhasil! Block: " +
+            receipt.blockNumber + " · Hash: " + tx.hash,
+            "ok"
+        );
+
+        return true;
+
+    } catch (error) {
+        message(
+            messageId,
+            error.shortMessage || error.reason ||
+            error.message || String(error),
+            "err"
+        );
+
+        return false;
+    }
+}
+
+/* =========================
+   DOKUMEN PENDUKUNG
+========================= */
+
+function saveDocumentChecklist(landId, ownershipProof, landMeasurement) {
+    const all = JSON.parse(
+        localStorage.getItem("landDocumentChecklist") || "{}"
+    );
+
+    all[landId] = {
+        ownershipProof,
+        landMeasurement
+    };
+
+    localStorage.setItem(
+        "landDocumentChecklist",
+        JSON.stringify(all)
+    );
+}
+
+function getDocumentChecklist(landId) {
+    const all = JSON.parse(
+        localStorage.getItem("landDocumentChecklist") || "{}"
+    );
+
+    return all[landId] || null;
+}
+
+/* =========================
+   PENDAFTARAN TANAH
+========================= */
+
+$("registerBtn").addEventListener("click", async () => {
+    const id = $("regId").value.trim();
+    const owner = $("regOwner").value.trim();
+    const area = $("regArea").value;
+    const location = $("regLocation").value.trim();
+
+    const ownershipProof = $("ownershipProof").checked;
+
+    if (!ownershipProof) {
+        message(
+            "registerMsg",
+            "Bukti Kepemilikan Tanah wajib dicentang sebelum pendaftaran.",
+            "err"
+        );
+        return;
+    }
+
+    if (!id || !owner || !area || !location || Number(area) <= 0) {
+        message(
+            "registerMsg",
+            "Lengkapi semua data. Luas harus lebih dari 0.",
+            "err"
+        );
+        return;
+    }
+
+    if (!ethers.isAddress(owner)) {
+        message("registerMsg", "Alamat wallet pemilik tidak valid.", "err");
+        return;
+    }
+
+    const landMeasurement = $("landMeasurement").checked;
+
+    const success = await sendTransaction(
+        "AdaftarTanah",
+        [id, owner, BigInt(area), location],
+        "registerMsg"
+    );
+
+    if (success) {
+        try {
+            saveDocumentChecklist(
+                id,
+                ownershipProof,
+                landMeasurement
+            );
+
+            message(
+                "registerMsg",
+                "Tanah berhasil didaftarkan. Status dokumen pendukung tersimpan untuk ditampilkan pada Data Tanah.",
+                "ok"
+            );
+
+        } catch (storageError) {
+            message(
+                "registerMsg",
+                "Transaksi berhasil, tetapi status checklist tidak dapat disimpan: " +
+                storageError.message,
+                "warn"
+            );
+        }
+    }
+});
+
+/* =========================
+   VERIFIKASI PPAT
+========================= */
+
+$("verifyBtn").addEventListener("click", async () => {
+    const id = $("verifyId").value.trim();
+
+    if (!id) {
+        message("verifyMsg", "Masukkan ID tanah.", "err");
+        return;
+    }
+
+    await sendTransaction(
+        "BverifikasiTanah",
+        [id],
+        "verifyMsg"
+    );
+});
+
+/* =========================
+   SERTIFIKAT BPN
+========================= */
+
+$("certificateBtn").addEventListener("click", async () => {
+    const id = $("certId").value.trim();
+    const number = $("certNumber").value.trim();
+
+    if (!id || !number) {
+        message(
+            "certificateMsg",
+            "ID tanah dan nomor sertifikat wajib diisi.",
+            "err"
+        );
+        return;
+    }
+
+    await sendTransaction(
+        "CcatatSertifikat",
+        [id, number],
+        "certificateMsg"
+    );
+});
+
+/* =========================
+   JUAL BELI TANAH
+========================= */
+
+$("saleBtn").addEventListener("click", async () => {
+    const id = $("saleId").value.trim();
+    const buyer = $("buyer").value.trim();
+
+    if (!id || !buyer) {
+        message(
+            "saleMsg",
+            "ID tanah dan wallet pembeli wajib diisi.",
+            "err"
+        );
+        return;
+    }
+
+    if (!ethers.isAddress(buyer)) {
+        message("saleMsg", "Alamat wallet pembeli tidak valid.", "err");
+        return;
+    }
+
+    await sendTransaction(
+        "DjualBeliTanah",
+        [id, buyer],
+        "saleMsg"
+    );
+});
+
+/* =========================
+   PENCARIAN DATA TANAH
+========================= */
+
+$("lookupBtn").addEventListener("click", async () => {
+    try {
+        await ensureReady();
+
+        const id = $("lookupId").value.trim();
+
+        if (!id) {
+            throw new Error("Masukkan ID tanah.");
+        }
+
+        const land = await contract.dataTanah(id);
+
+        if (BigInt(land.luas) === 0n) {
+            throw new Error("Data tanah tidak ditemukan.");
+        }
+
+        const nftOwner = BigInt(land.tokenId) > 0n
+            ? await contract.ownerOf(land.tokenId)
+            : "-";
+
+        $("landData").innerHTML =
+            '<div class="card">' +
+                '<div class="kv"><b>ID Tanah</b><span>' +
+                    escapeHtml(land.idTanah) + '</span></div>' +
+
+                '<div class="kv"><b>Pemilik</b><span>' +
+                    escapeHtml(land.pemilik) + '</span></div>' +
+
+                '<div class="kv"><b>Luas</b><span>' +
+                    land.luas.toString() + ' m²</span></div>' +
+
+                '<div class="kv"><b>Lokasi</b><span>' +
+                    escapeHtml(land.lokasi) + '</span></div>' +
+
+                '<div class="kv"><b>Status</b><span>' +
+                    escapeHtml(land.status) + '</span></div>' +
+
+                '<div class="kv"><b>No. Sertifikat</b><span>' +
+                    escapeHtml(land.nomorSertifikat || "-") + '</span></div>' +
+
+                '<div class="kv"><b>Token ID</b><span>' +
+                    land.tokenId.toString() + '</span></div>' +
+
+                '<div class="kv"><b>Pemilik NFT</b><span>' +
+                    escapeHtml(nftOwner) + '</span></div>' +
+            '</div>';
+
+        const documents = getDocumentChecklist(id);
+
+        let documentHtml =
+            '<div class="card"><h3>📎 Dokumen Pendukung</h3>';
+
+        if (documents) {
+            documentHtml +=
+                '<div class="kv"><b>Bukti Kepemilikan Tanah</b><span>' +
+                (documents.ownershipProof
+                    ? "Tersedia (dinyatakan saat pendaftaran)"
+                    : "Tidak dilampirkan") +
+                '</span></div>' +
+
+                '<div class="kv"><b>Surat Ukur / Gambar Bidang Tanah</b><span>' +
+                (documents.landMeasurement
+                    ? "Tersedia (dinyatakan saat pendaftaran)"
+                    : "Tidak dilampirkan") +
+                '</span></div>';
+
+        } else {
+            documentHtml +=
+                '<p class="muted">' +
+                'Informasi checklist dokumen tidak tersedia di browser ini. ' +
+                'Tanah mungkin didaftarkan sebelum fitur checklist ditambahkan ' +
+                'atau menggunakan browser/perangkat lain.' +
+                '</p>';
+        }
+
+        documentHtml += '</div>';
+
+        $("landData").innerHTML += documentHtml;
+
+        message(
+            "lookupMsg",
+            "Data tanah berhasil dibaca dari blockchain.",
+            "ok"
+        );
+
+    } catch (error) {
+        $("landData").innerHTML = "";
+
+        message(
+            "lookupMsg",
+            error.shortMessage || error.reason ||
+            error.message || String(error),
+            "err"
+        );
+    }
+});
+
+/* =========================
+   WALLET NFT PORTFOLIO
+========================= */
+
+async function loadPortfolio() {
+    const searchButton = $("portfolioSearch");
+
+    try {
+        searchButton.disabled = true;
+        searchButton.textContent = "Memuat...";
+
+        await ensureReady();
+
+        const target =
+            $("portfolioAddress").value.trim() || account;
+
+        if (!ethers.isAddress(target)) {
+            throw new Error("Alamat wallet tidak valid.");
+        }
+
+        const wallet = ethers.getAddress(target);
+
+        message(
+            "portfolioMsg",
+            "Menghubungkan ke blockchain dan membaca riwayat NFT..."
+        );
+
+        $("portfolioSummary").innerHTML = "";
+        $("portfolioList").innerHTML = "";
+
+        // Hash transaksi deployment kontrak Sepolia.
+        const deploymentTx =
+            "0x537be1525f6ca4d96453fa3df251c1a1ef5b867a4c3a52909238894506030602";
+
+        const deploymentReceipt =
+            await provider.getTransactionReceipt(deploymentTx);
+
+        if (!deploymentReceipt) {
+            throw new Error(
+                "Transaksi deployment kontrak tidak ditemukan di Sepolia."
+            );
+        }
+
+        const startBlock = deploymentReceipt.blockNumber;
+        const latestBlock = await provider.getBlockNumber();
+
+        // Baca event SertifikatDicatat secara bertahap.
+        const filter = contract.filters.SertifikatDicatat();
+
+        const events = [];
+        let fromBlock = startBlock;
+
+        const chunkSize = 2000;
+
+        while (fromBlock <= latestBlock) {
+            const toBlock = Math.min(
+                fromBlock + chunkSize - 1,
+                latestBlock
+            );
+
+            message(
+                "portfolioMsg",
+                `Membaca riwayat blockchain: blok ${fromBlock} - ${toBlock}...`
+            );
+
+            const logs = await contract.queryFilter(
+                filter,
+                fromBlock,
+                toBlock
+            );
+
+            events.push(...logs);
+
+            fromBlock = toBlock + 1;
+        }
+
+        // Mengumpulkan token ID yang pernah diterbitkan.
+        const tokenMap = new Map();
+
+        for (const event of events) {
+            const tokenId = event.args.tokenId.toString();
+            tokenMap.set(tokenId, event);
+        }
+
+        const owned = [];
+
+        // Memeriksa pemilik NFT saat ini.
+        for (const [tokenText, event] of tokenMap) {
+            const tokenId = BigInt(tokenText);
+
+            try {
+                const currentOwner = await contract.ownerOf(tokenId);
+
+                if (
+                    currentOwner.toLowerCase() !== wallet.toLowerCase()
+                ) {
+                    continue;
+                }
+
+                const landId = event.args.idTanah;
+
+                const land = await contract.dataTanah(landId);
+
+                owned.push({
+                    tokenId: tokenText,
+                    landId: land.idTanah,
+                    area: land.luas.toString(),
+                    location: land.lokasi,
+                    status: land.status,
+                    certificate: land.nomorSertifikat,
+                    owner: currentOwner
+                });
+
+            } catch (readError) {
+                console.warn(
+                    "Gagal membaca token:",
+                    tokenText,
+                    readError
+                );
+            }
+        }
+
+        owned.sort((a, b) => {
+            const x = BigInt(a.tokenId);
+            const y = BigInt(b.tokenId);
+
+            return x < y ? -1 : x > y ? 1 : 0;
+        });
+
+        // Jumlah NFT aktual berdasarkan kontrak ERC721.
+        const total = await contract.balanceOf(wallet);
+
+        $("portfolioSummary").innerHTML =
+            '<div class="grid">' +
+
+                '<div class="card">' +
+                    '<h3>Total NFT pada wallet</h3>' +
+                    '<div class="metric">' +
+                        total.toString() +
+                    '</div>' +
+                '</div>' +
+
+                '<div class="card">' +
+                    '<h3>Detail NFT ditemukan</h3>' +
+                    '<div class="metric">' +
+                        owned.length +
+                    '</div>' +
+                '</div>' +
+
+            '</div>' +
+
+            '<div class="card">' +
+                '<div class="kv">' +
+                    '<b>Alamat wallet</b>' +
+                    '<span>' + escapeHtml(wallet) + '</span>' +
+                '</div>' +
+            '</div>';
+
+        if (owned.length === 0) {
+            $("portfolioList").innerHTML =
+                '<div class="status">' +
+                'Wallet ini belum memiliki NFT sertifikat tanah, ' +
+                'atau belum ditemukan riwayat penerbitannya.' +
+                '</div>';
+
+        } else {
+            $("portfolioList").innerHTML = owned.map(item =>
+                '<div class="card">' +
+
+                    '<h3>🏡 NFT Sertifikat #' +
+                        escapeHtml(item.tokenId) +
+                    '</h3>' +
+
+                    '<div class="kv"><b>ID Tanah</b><span>' +
+                        escapeHtml(item.landId) +
+                    '</span></div>' +
+
+                    '<div class="kv"><b>Token ID</b><span>' +
+                        escapeHtml(item.tokenId) +
+                    '</span></div>' +
+
+                    '<div class="kv"><b>Luas Tanah</b><span>' +
+                        escapeHtml(item.area) + ' m²' +
+                    '</span></div>' +
+
+                    '<div class="kv"><b>Lokasi</b><span>' +
+                        escapeHtml(item.location) +
+                    '</span></div>' +
+
+                    '<div class="kv"><b>Status</b><span>' +
+                        escapeHtml(item.status) +
+                    '</span></div>' +
+
+                    '<div class="kv"><b>No. Sertifikat</b><span>' +
+                        escapeHtml(item.certificate || "-") +
+                    '</span></div>' +
+
+                    '<div class="kv"><b>Pemilik NFT</b><span>' +
+                        escapeHtml(item.owner) +
+                    '</span></div>' +
+
+                '</div>'
+            ).join("");
+        }
+
+        message(
+            "portfolioMsg",
+            "Portfolio berhasil dibaca dari blockchain Sepolia.",
+            "ok"
+        );
+
+    } catch (error) {
+        console.error("Portfolio Error:", error);
+
+        $("portfolioSummary").innerHTML = "";
+        $("portfolioList").innerHTML = "";
+
+        message(
+            "portfolioMsg",
+            error.shortMessage ||
+            error.reason ||
+            error.message ||
+            String(error),
+            "err"
+        );
+
+    } finally {
+        searchButton.disabled = false;
+        searchButton.textContent = "Lihat Portfolio";
+    }
+}
+
+/* =========================
+   TOMBOL PORTFOLIO
+========================= */
+
+// Ini penghubung tombol Lihat Portfolio ke fungsi loadPortfolio.
+$("portfolioSearch").addEventListener(
+    "click",
+    loadPortfolio
+);
+
+// Mengisi alamat wallet aktif secara otomatis.
+$("portfolioCurrent").addEventListener("click", () => {
+    if (account) {
+        $("portfolioAddress").value = account;
+
+        message(
+            "portfolioMsg",
+            "Alamat wallet aktif berhasil dimasukkan.",
+            "ok"
+        );
+
+    } else {
+        message(
+            "portfolioMsg",
+            "Hubungkan MetaMask terlebih dahulu.",
+            "warn"
+        );
+    }
+});
+
+/* =========================
+   PERUBAHAN AKUN / JARINGAN
+========================= */
+
+if (window.ethereum) {
+    window.ethereum.on("accountsChanged", () => {
+        account = null;
+        signer = null;
+        contract = null;
+
+        message(
+            "walletStatus",
+            "Akun berubah. Hubungkan kembali wallet.",
+            "warn"
+        );
+
+        $("account").textContent = "-";
+        $("roles").textContent = "-";
+        $("network").textContent = "Belum terhubung";
+    });
+
+    window.ethereum.on("chainChanged", () => {
+        account = null;
+        signer = null;
+        contract = null;
+
+        message(
+            "walletStatus",
+            "Jaringan berubah. Hubungkan kembali wallet.",
+            "warn"
+        );
+
+        $("network").textContent = "Belum terhubung";
+        $("account").textContent = "-";
+        $("roles").textContent = "-";
+    });
+}
+</script>
+
+</body>
+</html>
