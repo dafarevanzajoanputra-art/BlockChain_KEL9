@@ -4,8 +4,9 @@ pragma solidity ^0.8.20;
 pragma experimental SMTChecker;
 
 import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
+import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
-contract LandRegistration is ERC721 {
+contract LandRegistration is ERC721, ReentrancyGuard {
 
     // ===================== AKTOR (WALLET) =====================
     address public admin;
@@ -29,10 +30,12 @@ contract LandRegistration is ERC721 {
 
     function setPPAT(address _akun, bool _nilai) public hanyaAdmin {
         isPPAT[_akun] = _nilai;
+        emit PPATDiatur(_akun, _nilai);
     }
 
     function setBPN(address _akun, bool _nilai) public hanyaAdmin {
         isBPN[_akun] = _nilai;
+        emit BPNDiatur(_akun, _nilai);
     }
 
     // ===================== DATA TANAH =====================
@@ -40,7 +43,7 @@ contract LandRegistration is ERC721 {
         string idTanah;
         address pemilik;        // wallet pemilik
         uint luas;
-        string lokasi;
+        bytes32 lokasiHash;
         string status;
         string nomorSertifikat;
         uint256 tokenId;
@@ -59,7 +62,7 @@ contract LandRegistration is ERC721 {
         string idTanah,
         address pemilik,
         uint luas,
-        string lokasi
+        bytes32 lokasiHash
     );
 
     event TanahDiverifikasi(
@@ -80,6 +83,16 @@ contract LandRegistration is ERC721 {
         address pembeliBaru
     );
 
+    event PPATDiatur(
+        address akun,
+        bool nilai
+    );
+
+    event BPNDiatur(
+        address akun,
+        bool nilai
+    );
+
     // ===================== CONSTRUCTOR =====================
     constructor()
         ERC721("Land Certificate", "LCT")
@@ -93,7 +106,7 @@ contract LandRegistration is ERC721 {
         address _pemilik,
         uint _luas,
         string memory _lokasi
-    ) public {
+    ) public hanyaPPAT {
 
         require(bytes(_idTanah).length > 0, "ID tanah kosong");
         require(_pemilik != address(0), "Wallet pemilik kosong");
@@ -101,17 +114,19 @@ contract LandRegistration is ERC721 {
         require(bytes(_lokasi).length > 0, "Lokasi kosong");
         require(dataTanah[_idTanah].luas == 0, "Tanah sudah terdaftar");
 
+        bytes32 lokasiHash = keccak256(abi.encodePacked(_lokasi));
+
         dataTanah[_idTanah] = Tanah(
             _idTanah,
             _pemilik,
             _luas,
-            _lokasi,
+            lokasiHash,
             "TERDAFTAR",
             "",
             0
         );
 
-        emit TanahDidaftarkan(_idTanah, _pemilik, _luas, _lokasi);
+        emit TanahDidaftarkan(_idTanah, _pemilik, _luas, lokasiHash);
     }
 
     // ===================== 2. VERIFIKASI TANAH (PPAT) =====================
@@ -136,7 +151,7 @@ contract LandRegistration is ERC721 {
     function CcatatSertifikat(
         string memory _idTanah,
         string memory _nomorSertifikat
-    ) public hanyaBPN returns (uint256) {
+    ) public hanyaBPN nonReentrant returns (uint256) {
 
         require(dataTanah[_idTanah].luas > 0, "Tanah tidak ditemukan");
 
@@ -148,17 +163,11 @@ contract LandRegistration is ERC721 {
 
         require(bytes(_nomorSertifikat).length > 0, "Nomor sertifikat kosong");
 
-        // Simpan nomor sertifikat
-        dataTanah[_idTanah].nomorSertifikat = _nomorSertifikat;
-
-        // Membuat Token ID
+        // Membuat Token ID dan memperbarui state sebelum interaksi eksternal (_safeMint)
         uint256 tokenId = nextTokenId;
         nextTokenId++;
 
-        // NFT diberikan ke wallet pemilik tanah (bukan ke petugas BPN)
-        _safeMint(dataTanah[_idTanah].pemilik, tokenId);
-
-        // Hubungkan NFT dengan data tanah
+        dataTanah[_idTanah].nomorSertifikat = _nomorSertifikat;
         dataTanah[_idTanah].tokenId = tokenId;
         dataTanah[_idTanah].status = "BERSERTIFIKAT";
 
@@ -167,6 +176,9 @@ contract LandRegistration is ERC721 {
 
         //tokenid pada tanah harus sama dengan token yang diterbitkan
         assert(dataTanah[_idTanah].tokenId == tokenId);
+
+        // NFT diberikan ke wallet pemilik tanah (bukan ke petugas BPN)
+        _safeMint(dataTanah[_idTanah].pemilik, tokenId);
 
         emit SertifikatDicatat(_idTanah, _nomorSertifikat, msg.sender, tokenId);
 
