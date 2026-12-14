@@ -557,7 +557,7 @@ const ABI = [
     {"inputs":[{"internalType":"address","name":"from","type":"address"},{"internalType":"address","name":"to","type":"address"},{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"transferFrom","outputs":[],"stateMutability":"nonpayable","type":"function"}
 ];
 
-const CONTRACT_ADDRESS = "0x87fB7838Cbcf8C02Db25f897849Ee8b9b260cfD0";
+const CONTRACT_ADDRESS = "0x2564A86A64cD7f9D0065Fa06a8205015Be312e6B";
 
 let provider, signer, account, contract;
 
@@ -1046,7 +1046,7 @@ async function loadPortfolio() {
 
         // Hash transaksi deployment kontrak Sepolia.
         const deploymentTx =
-            "0x80bfd28931037c35fb1f68df1c640641c7c1c6c22d1b11a714a56e3af6adbfbf";
+            "0xa3767479524f03fe198ac3bb557284a7262019e97b51b22f8a9caaa86b33ff93";
 
         const deploymentReceipt =
             await provider.getTransactionReceipt(deploymentTx);
@@ -1275,7 +1275,7 @@ async function loadOwnershipHistory() {
         );
 
         const deploymentTx =
-            "0x80bfd28931037c35fb1f68df1c640641c7c1c6c22d1b11a714a56e3af6adbfbf";
+            "0xa3767479524f03fe198ac3bb557284a7262019e97b51b22f8a9caaa86b33ff93";
 
         const deploymentReceipt =
             await provider.getTransactionReceipt(deploymentTx);
