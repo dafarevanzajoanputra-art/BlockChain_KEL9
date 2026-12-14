@@ -122,7 +122,7 @@ contract LandRegistration is ERC721, ReentrancyGuard {
         address _pemilik,
         uint256 _luas,
         bytes32 _lokasiHash
-    ) public {
+    ) public hanyaPPAT{
 
         require(
             bytes(_idTanah).length > 0,
