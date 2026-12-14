@@ -294,8 +294,7 @@ code { overflow-wrap: anywhere; }
     <div class="card">
         <h3>📝 Pendaftaran Tanah</h3>
         <p class="muted">
-            Fungsi kontrak: AdaftarTanah(). Pendaftaran dapat dikirim
-            oleh wallet mana pun sesuai aturan kontrak saat ini.
+            Fungsi kontrak: AdaftarTanah(). Pendaftaran dapat dikirim oleh wallet mana pun. Lokasi disimpan sebagai hash.
         </p>
 
         <label>ID Tanah</label>
@@ -432,6 +431,10 @@ code { overflow-wrap: anywhere; }
         </div>
 
         <div id="landData"></div>
+        <label for="checkLocation">Cocokkan lokasi dengan hash (isi ID di atas)</label>
+        <input id="checkLocation" placeholder="Tulis lokasi persis seperti saat didaftarkan">
+        <div class="row"><button id="checkLocationBtn" class="secondary">Cocokkan Lokasi</button></div>
+        <div id="checkMsg" class="status">Huruf besar, spasi, dan tanda baca harus sama persis.</div>
     </div>
 </section>
 
@@ -513,6 +516,9 @@ code { overflow-wrap: anywhere; }
 
 <script>
 const ABI = [
+    "event PPATDiatur(address akun, bool nilai)",
+    "event BPNDiatur(address akun, bool nilai)",
+    "error ReentrancyGuardReentrantCall()",
     {"inputs":[],"stateMutability":"nonpayable","type":"constructor"},
     {"inputs":[{"internalType":"address","name":"sender","type":"address"},{"internalType":"uint256","name":"tokenId","type":"uint256"},{"internalType":"address","name":"owner","type":"address"}],"name":"ERC721IncorrectOwner","type":"error"},
     {"inputs":[{"internalType":"address","name":"operator","type":"address"},{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"ERC721InsufficientApproval","type":"error"},
@@ -526,12 +532,12 @@ const ABI = [
     {"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"owner","type":"address"},{"indexed":true,"internalType":"address","name":"approved","type":"address"},{"indexed":true,"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"Approval","type":"event"},
     {"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"owner","type":"address"},{"indexed":true,"internalType":"address","name":"operator","type":"address"},{"indexed":false,"internalType":"bool","name":"approved","type":"bool"}],"name":"ApprovalForAll","type":"event"},
     {"anonymous":false,"inputs":[{"indexed":false,"internalType":"string","name":"idTanah","type":"string"},{"indexed":false,"internalType":"string","name":"nomorSertifikat","type":"string"},{"indexed":false,"internalType":"address","name":"aktor","type":"address"},{"indexed":false,"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"SertifikatDicatat","type":"event"},
-    {"anonymous":false,"inputs":[{"indexed":false,"internalType":"string","name":"idTanah","type":"string"},{"indexed":false,"internalType":"address","name":"pemilik","type":"address"},{"indexed":false,"internalType":"uint256","name":"luas","type":"uint256"},{"indexed":false,"internalType":"string","name":"lokasi","type":"string"}],"name":"TanahDidaftarkan","type":"event"},
+    {"anonymous":false,"inputs":[{"indexed":false,"internalType":"string","name":"idTanah","type":"string"},{"indexed":false,"internalType":"address","name":"pemilik","type":"address"},{"indexed":false,"internalType":"uint256","name":"luas","type":"uint256"},{"indexed":false,"internalType":"bytes32","name":"lokasiHash","type":"bytes32"}],"name":"TanahDidaftarkan","type":"event"},
     {"anonymous":false,"inputs":[{"indexed":false,"internalType":"string","name":"idTanah","type":"string"},{"indexed":false,"internalType":"address","name":"pemilikLama","type":"address"},{"indexed":false,"internalType":"address","name":"pembeliBaru","type":"address"}],"name":"TanahDijual","type":"event"},
     {"anonymous":false,"inputs":[{"indexed":false,"internalType":"string","name":"idTanah","type":"string"},{"indexed":false,"internalType":"address","name":"aktor","type":"address"}],"name":"TanahDiverifikasi","type":"event"},
     {"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"from","type":"address"},{"indexed":true,"internalType":"address","name":"to","type":"address"},{"indexed":true,"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"Transfer","type":"event"},
 
-    {"inputs":[{"internalType":"string","name":"_idTanah","type":"string"},{"internalType":"address","name":"_pemilik","type":"address"},{"internalType":"uint256","name":"_luas","type":"uint256"},{"internalType":"string","name":"_lokasi","type":"string"}],"name":"AdaftarTanah","outputs":[],"stateMutability":"nonpayable","type":"function"},
+    {"inputs":[{"internalType":"string","name":"_idTanah","type":"string"},{"internalType":"address","name":"_pemilik","type":"address"},{"internalType":"uint256","name":"_luas","type":"uint256"},{"internalType":"bytes32","name":"_lokasiHash","type":"bytes32"}],"name":"AdaftarTanah","outputs":[],"stateMutability":"nonpayable","type":"function"},
     {"inputs":[{"internalType":"string","name":"_idTanah","type":"string"}],"name":"BverifikasiTanah","outputs":[],"stateMutability":"nonpayable","type":"function"},
     {"inputs":[{"internalType":"string","name":"_idTanah","type":"string"},{"internalType":"string","name":"_nomorSertifikat","type":"string"}],"name":"CcatatSertifikat","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"nonpayable","type":"function"},
     {"inputs":[{"internalType":"string","name":"_idTanah","type":"string"},{"internalType":"address","name":"_pembeliBaru","type":"address"}],"name":"DjualBeliTanah","outputs":[],"stateMutability":"nonpayable","type":"function"},
@@ -539,7 +545,7 @@ const ABI = [
     {"inputs":[],"name":"admin","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"},
     {"inputs":[{"internalType":"address","name":"to","type":"address"},{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"approve","outputs":[],"stateMutability":"nonpayable","type":"function"},
     {"inputs":[{"internalType":"address","name":"owner","type":"address"}],"name":"balanceOf","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
-    {"inputs":[{"internalType":"string","name":"","type":"string"}],"name":"dataTanah","outputs":[{"internalType":"string","name":"idTanah","type":"string"},{"internalType":"address","name":"pemilik","type":"address"},{"internalType":"uint256","name":"luas","type":"uint256"},{"internalType":"string","name":"lokasi","type":"string"},{"internalType":"string","name":"status","type":"string"},{"internalType":"string","name":"nomorSertifikat","type":"string"},{"internalType":"uint256","name":"tokenId","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[{"internalType":"string","name":"","type":"string"}],"name":"dataTanah","outputs":[{"internalType":"string","name":"idTanah","type":"string"},{"internalType":"address","name":"pemilik","type":"address"},{"internalType":"uint256","name":"luas","type":"uint256"},{"internalType":"bytes32","name":"lokasiHash","type":"bytes32"},{"internalType":"string","name":"status","type":"string"},{"internalType":"string","name":"nomorSertifikat","type":"string"},{"internalType":"uint256","name":"tokenId","type":"uint256"}],"stateMutability":"view","type":"function"},
     {"inputs":[{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"getApproved","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"},
     {"inputs":[{"internalType":"address","name":"owner","type":"address"},{"internalType":"address","name":"operator","type":"address"}],"name":"isApprovedForAll","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"view","type":"function"},
     {"inputs":[{"internalType":"address","name":"","type":"address"}],"name":"isBPN","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"view","type":"function"},
@@ -557,7 +563,9 @@ const ABI = [
     {"inputs":[{"internalType":"address","name":"from","type":"address"},{"internalType":"address","name":"to","type":"address"},{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"transferFrom","outputs":[],"stateMutability":"nonpayable","type":"function"}
 ];
 
+/* GANTI dua nilai ini setelah deploy ulang LandRegistration.sol */
 const CONTRACT_ADDRESS = "0x2564A86A64cD7f9D0065Fa06a8205015Be312e6B";
+const DEPLOYMENT_TX = "0xa3767479524f03fe198ac3bb557284a7262019e97b51b22f8a9caaa86b33ff93";
 
 let provider, signer, account, contract;
 
@@ -581,6 +589,30 @@ function escapeHtml(value) {
         '"': "&quot;",
         "'": "&#039;"
     })[char]);
+}
+
+function hashLocation(text) {
+    return ethers.keccak256(ethers.toUtf8Bytes(text));
+}
+
+const LOCATION_KEY = "landLocations:" + CONTRACT_ADDRESS;
+
+function saveLocation(id, text) {
+    try {
+        const all = JSON.parse(localStorage.getItem(LOCATION_KEY) || "{}");
+        all[id] = text;
+        localStorage.setItem(LOCATION_KEY, JSON.stringify(all));
+    } catch (e) { console.warn(e); }
+}
+
+function locationText(id, hash) {
+    try {
+        const text = JSON.parse(localStorage.getItem(LOCATION_KEY) || "{}")[id];
+        if (text && hashLocation(text) === hash) {
+            return text + " (cocok dengan hash)";
+        }
+    } catch (e) { console.warn(e); }
+    return "Hash: " + hash;
 }
 
 function showTab(name) {
@@ -751,7 +783,7 @@ async function sendTransaction(method, args, messageId) {
 
 function saveDocumentChecklist(landId, ownershipProof, landMeasurement) {
     const all = JSON.parse(
-        localStorage.getItem("landDocumentChecklist") || "{}"
+        localStorage.getItem("landDocumentChecklist:" + CONTRACT_ADDRESS) || "{}"
     );
 
     all[landId] = {
@@ -760,14 +792,14 @@ function saveDocumentChecklist(landId, ownershipProof, landMeasurement) {
     };
 
     localStorage.setItem(
-        "landDocumentChecklist",
+        "landDocumentChecklist:" + CONTRACT_ADDRESS,
         JSON.stringify(all)
     );
 }
 
 function getDocumentChecklist(landId) {
     const all = JSON.parse(
-        localStorage.getItem("landDocumentChecklist") || "{}"
+        localStorage.getItem("landDocumentChecklist:" + CONTRACT_ADDRESS) || "{}"
     );
 
     return all[landId] || null;
@@ -812,11 +844,12 @@ $("registerBtn").addEventListener("click", async () => {
 
     const success = await sendTransaction(
         "AdaftarTanah",
-        [id, owner, BigInt(area), location],
+        [id, owner, BigInt(area), hashLocation(location)],
         "registerMsg"
     );
 
     if (success) {
+        saveLocation(id, location);
         try {
             saveDocumentChecklist(
                 id,
@@ -949,7 +982,7 @@ $("lookupBtn").addEventListener("click", async () => {
                     land.luas.toString() + ' m²</span></div>' +
 
                 '<div class="kv"><b>Lokasi</b><span>' +
-                    escapeHtml(land.lokasi) + '</span></div>' +
+                    escapeHtml(locationText(land.idTanah, land.lokasiHash)) + '</span></div>' +
 
                 '<div class="kv"><b>Status</b><span>' +
                     escapeHtml(land.status) + '</span></div>' +
@@ -1045,8 +1078,7 @@ async function loadPortfolio() {
         $("portfolioList").innerHTML = "";
 
         // Hash transaksi deployment kontrak Sepolia.
-        const deploymentTx =
-            "0xa3767479524f03fe198ac3bb557284a7262019e97b51b22f8a9caaa86b33ff93";
+        const deploymentTx = DEPLOYMENT_TX;
 
         const deploymentReceipt =
             await provider.getTransactionReceipt(deploymentTx);
@@ -1121,7 +1153,7 @@ async function loadPortfolio() {
                     tokenId: tokenText,
                     landId: land.idTanah,
                     area: land.luas.toString(),
-                    location: land.lokasi,
+                    location: locationText(land.idTanah, land.lokasiHash),
                     status: land.status,
                     certificate: land.nomorSertifikat,
                     owner: currentOwner
@@ -1274,8 +1306,7 @@ async function loadOwnershipHistory() {
             "Menghubungkan ke blockchain Sepolia..."
         );
 
-        const deploymentTx =
-            "0xa3767479524f03fe198ac3bb557284a7262019e97b51b22f8a9caaa86b33ff93";
+        const deploymentTx = DEPLOYMENT_TX;
 
         const deploymentReceipt =
             await provider.getTransactionReceipt(deploymentTx);
@@ -1348,14 +1379,12 @@ async function loadOwnershipHistory() {
         // Mengambil event yang sesuai dengan ID tanah.
         const registrationEvents = registrations.filter(
             event =>
-                event.args.idTanah.toLowerCase() ===
-                landId.toLowerCase()
+                event.args.idTanah === landId
         );
 
         const saleEvents = sales.filter(
             event =>
-                event.args.idTanah.toLowerCase() ===
-                landId.toLowerCase()
+                event.args.idTanah === landId
         );
 
         if (registrationEvents.length === 0) {
@@ -1405,7 +1434,7 @@ async function loadOwnershipHistory() {
                 '</span></div>' +
 
                 '<div class="kv"><b>Lokasi</b><span>' +
-                    escapeHtml(land.lokasi) +
+                    escapeHtml(locationText(land.idTanah, land.lokasiHash)) +
                 '</span></div>' +
 
                 '<div class="kv"><b>Luas</b><span>' +
@@ -1611,6 +1640,22 @@ if (window.ethereum) {
         $("roles").textContent = "-";
     });
 }
+
+/* ========================= CEK LOKASI ========================= */
+$("checkLocationBtn").addEventListener("click", async () => {
+    try {
+        await ensureReady();
+        const id = $("lookupId").value.trim();
+        const text = $("checkLocation").value.trim();
+        if (!id || !text) throw new Error("Isi ID tanah dan lokasi.");
+        const land = await contract.dataTanah(id);
+        if (land.luas === 0n) throw new Error("Data tanah tidak ditemukan.");
+        const match = hashLocation(text) === land.lokasiHash;
+        message("checkMsg", match ? "Lokasi cocok dengan hash di blockchain." : "Lokasi tidak cocok.", match ? "ok" : "err");
+    } catch (error) {
+        message("checkMsg", error.shortMessage || error.message, "err");
+    }
+});
 </script>
 
 </body>

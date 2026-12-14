@@ -1,7 +1,6 @@
-// SPDX-License-Identifier: MIT
-pragma solidity ^0.8.20;
 
-pragma experimental SMTChecker;
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.26;
 
 import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
@@ -9,7 +8,9 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 contract LandRegistration is ERC721, ReentrancyGuard {
 
     // ===================== AKTOR (WALLET) =====================
+
     address public admin;
+
     mapping(address => bool) public isPPAT;
     mapping(address => bool) public isBPN;
 
@@ -28,21 +29,32 @@ contract LandRegistration is ERC721, ReentrancyGuard {
         _;
     }
 
-    function setPPAT(address _akun, bool _nilai) public hanyaAdmin {
+    function setPPAT(
+        address _akun,
+        bool _nilai
+    ) public hanyaAdmin {
+        require(_akun != address(0), "Wallet PPAT tidak valid");
+
         isPPAT[_akun] = _nilai;
         emit PPATDiatur(_akun, _nilai);
     }
 
-    function setBPN(address _akun, bool _nilai) public hanyaAdmin {
+    function setBPN(
+        address _akun,
+        bool _nilai
+    ) public hanyaAdmin {
+        require(_akun != address(0), "Wallet BPN tidak valid");
+
         isBPN[_akun] = _nilai;
         emit BPNDiatur(_akun, _nilai);
     }
 
     // ===================== DATA TANAH =====================
+
     struct Tanah {
         string idTanah;
-        address pemilik;        // wallet pemilik
-        uint luas;
+        address pemilik;
+        uint256 luas;
         bytes32 lokasiHash;
         string status;
         string nomorSertifikat;
@@ -51,17 +63,18 @@ contract LandRegistration is ERC721, ReentrancyGuard {
 
     mapping(string => Tanah) public dataTanah;
 
-    // Token ID dimulai dari 1
+    // Token ID dimulai dari 1.
     uint256 private nextTokenId = 1;
 
-    // Penanda bahwa transfer NFT berasal dari jual beli resmi
+    // Penanda transfer NFT melalui jual beli resmi.
     bool private transferResmi;
 
     // ===================== EVENT =====================
+
     event TanahDidaftarkan(
         string idTanah,
         address pemilik,
-        uint luas,
+        uint256 luas,
         bytes32 lokasiHash
     );
 
@@ -94,6 +107,7 @@ contract LandRegistration is ERC721, ReentrancyGuard {
     );
 
     // ===================== CONSTRUCTOR =====================
+
     constructor()
         ERC721("Land Certificate", "LCT")
     {
@@ -101,40 +115,69 @@ contract LandRegistration is ERC721, ReentrancyGuard {
     }
 
     // ===================== 1. DAFTAR TANAH =====================
+    // Dapat dipanggil oleh semua wallet.
+
     function AdaftarTanah(
         string memory _idTanah,
         address _pemilik,
-        uint _luas,
-        string memory _lokasi
-    ) public hanyaPPAT {
+        uint256 _luas,
+        bytes32 _lokasiHash
+    ) public {
 
-        require(bytes(_idTanah).length > 0, "ID tanah kosong");
-        require(_pemilik != address(0), "Wallet pemilik kosong");
-        require(_luas > 0, "Luas harus lebih dari 0");
-        require(bytes(_lokasi).length > 0, "Lokasi kosong");
-        require(dataTanah[_idTanah].luas == 0, "Tanah sudah terdaftar");
+        require(
+            bytes(_idTanah).length > 0,
+            "ID tanah kosong"
+        );
 
-        bytes32 lokasiHash = keccak256(abi.encodePacked(_lokasi));
+        require(
+            _pemilik != address(0),
+            "Wallet pemilik kosong"
+        );
 
-        dataTanah[_idTanah] = Tanah(
+        require(
+            _luas > 0,
+            "Luas harus lebih dari 0"
+        );
+
+        require(
+            _lokasiHash != bytes32(0),
+            "Hash lokasi kosong"
+        );
+
+        require(
+            dataTanah[_idTanah].luas == 0,
+            "Tanah sudah terdaftar"
+        );
+
+        dataTanah[_idTanah] = Tanah({
+            idTanah: _idTanah,
+            pemilik: _pemilik,
+            luas: _luas,
+            lokasiHash: _lokasiHash,
+            status: "TERDAFTAR",
+            nomorSertifikat: "",
+            tokenId: 0
+        });
+
+        emit TanahDidaftarkan(
             _idTanah,
             _pemilik,
             _luas,
-            lokasiHash,
-            "TERDAFTAR",
-            "",
-            0
+            _lokasiHash
         );
-
-        emit TanahDidaftarkan(_idTanah, _pemilik, _luas, lokasiHash);
     }
 
-    // ===================== 2. VERIFIKASI TANAH (PPAT) =====================
+    // ===================== 2. VERIFIKASI TANAH =====================
+    // Khusus PPAT.
+
     function BverifikasiTanah(
         string memory _idTanah
     ) public hanyaPPAT {
 
-        require(dataTanah[_idTanah].luas > 0, "Tanah tidak ditemukan");
+        require(
+            dataTanah[_idTanah].luas > 0,
+            "Tanah tidak ditemukan"
+        );
 
         require(
             keccak256(bytes(dataTanah[_idTanah].status)) ==
@@ -144,16 +187,28 @@ contract LandRegistration is ERC721, ReentrancyGuard {
 
         dataTanah[_idTanah].status = "TERVERIFIKASI";
 
-        emit TanahDiverifikasi(_idTanah, msg.sender);
+        emit TanahDiverifikasi(
+            _idTanah,
+            msg.sender
+        );
     }
 
-    // ===================== 3. CATAT SERTIFIKAT + MINT NFT (BPN) =====================
+    // ===================== 3. CATAT SERTIFIKAT + MINT NFT =====================
+    // Khusus BPN.
+
     function CcatatSertifikat(
         string memory _idTanah,
         string memory _nomorSertifikat
-    ) public hanyaBPN nonReentrant returns (uint256) {
-
-        require(dataTanah[_idTanah].luas > 0, "Tanah tidak ditemukan");
+    )
+        public
+        hanyaBPN
+        nonReentrant
+        returns (uint256)
+    {
+        require(
+            dataTanah[_idTanah].luas > 0,
+            "Tanah tidak ditemukan"
+        );
 
         require(
             keccak256(bytes(dataTanah[_idTanah].status)) ==
@@ -161,9 +216,12 @@ contract LandRegistration is ERC721, ReentrancyGuard {
             "Tanah belum diverifikasi"
         );
 
-        require(bytes(_nomorSertifikat).length > 0, "Nomor sertifikat kosong");
+        require(
+            bytes(_nomorSertifikat).length > 0,
+            "Nomor sertifikat kosong"
+        );
 
-        // Membuat Token ID dan memperbarui state sebelum interaksi eksternal (_safeMint)
+        // Membuat token ID baru.
         uint256 tokenId = nextTokenId;
         nextTokenId++;
 
@@ -171,27 +229,34 @@ contract LandRegistration is ERC721, ReentrancyGuard {
         dataTanah[_idTanah].tokenId = tokenId;
         dataTanah[_idTanah].status = "BERSERTIFIKAT";
 
-        // tokenid selanjutnya harus lebih besar dari tokenid yang dipakai
         assert(nextTokenId > tokenId);
-
-        //tokenid pada tanah harus sama dengan token yang diterbitkan
         assert(dataTanah[_idTanah].tokenId == tokenId);
 
-        // NFT diberikan ke wallet pemilik tanah (bukan ke petugas BPN)
+        // NFT diberikan kepada wallet pemilik tanah.
         _safeMint(dataTanah[_idTanah].pemilik, tokenId);
 
-        emit SertifikatDicatat(_idTanah, _nomorSertifikat, msg.sender, tokenId);
+        emit SertifikatDicatat(
+            _idTanah,
+            _nomorSertifikat,
+            msg.sender,
+            tokenId
+        );
 
         return tokenId;
     }
 
-    // ===================== 4. JUAL BELI TANAH (WALLET) =====================
+    // ===================== 4. JUAL BELI TANAH =====================
+    // Hanya pemilik saat ini.
+
     function DjualBeliTanah(
         string memory _idTanah,
         address _pembeliBaru
-    ) public {
+    ) public nonReentrant {
 
-        require(dataTanah[_idTanah].luas > 0, "Tanah tidak ditemukan");
+        require(
+            dataTanah[_idTanah].luas > 0,
+            "Tanah tidak ditemukan"
+        );
 
         require(
             keccak256(bytes(dataTanah[_idTanah].status)) ==
@@ -199,39 +264,70 @@ contract LandRegistration is ERC721, ReentrancyGuard {
             "Tanah belum bersertifikat"
         );
 
-        // Penjual harus wallet pemilik tanah
         require(
             dataTanah[_idTanah].pemilik == msg.sender,
             "Aktor bukan pemilik tanah"
         );
 
-        require(_pembeliBaru != address(0), "Wallet pembeli kosong");
-        require(_pembeliBaru != msg.sender, "Pembeli sama dengan pemilik lama");
+        require(
+            _pembeliBaru != address(0),
+            "Wallet pembeli kosong"
+        );
 
-        // Pindahkan NFT sertifikat ke pembeli
+        require(
+            _pembeliBaru != msg.sender,
+            "Pembeli sama dengan pemilik lama"
+        );
+
+        uint256 tokenId = dataTanah[_idTanah].tokenId;
+
+        address pemilikLama = dataTanah[_idTanah].pemilik;
+
+        require(
+            ownerOf(tokenId) == pemilikLama,
+            "Kepemilikan NFT tidak sesuai"
+        );
+
+        // Transfer NFT melalui proses resmi.
         transferResmi = true;
-        _transfer(msg.sender, _pembeliBaru, dataTanah[_idTanah].tokenId);
+
+        _transfer(
+            pemilikLama,
+            _pembeliBaru,
+            tokenId
+        );
+
         transferResmi = false;
 
-        // Ubah pemilik pada data tanah
+        // Memperbarui pemilik tanah.
         dataTanah[_idTanah].pemilik = _pembeliBaru;
 
-        emit TanahDijual(_idTanah, msg.sender, _pembeliBaru);
+        emit TanahDijual(
+            _idTanah,
+            pemilikLama,
+            _pembeliBaru
+        );
     }
 
     // ===================== PROTEKSI NFT =====================
-    // NFT hanya boleh pindah lewat DjualBeliTanah (kecuali saat mint),
-    // supaya pemilik di data tanah selalu sama dengan pemilik NFT.
+    // Transfer antar-wallet hanya melalui jual beli resmi.
+
     function _update(
         address to,
         uint256 tokenId,
         address auth
-    ) internal override returns (address) {
+    )
+        internal
+        override
+        returns (address)
+    {
         address from = _ownerOf(tokenId);
+
         require(
             from == address(0) || transferResmi,
             "Transfer harus lewat jual beli"
         );
+
         return super._update(to, tokenId, auth);
     }
 }
